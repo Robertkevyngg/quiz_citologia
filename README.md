@@ -2,6 +2,7 @@
 
 Sistema de quiz interativo sobre Citologia com login, banco MySQL,
 controle de acertos/erros e questões aleatórias a cada rodada.
+teste do claude da antropic
 
 ---
 
@@ -135,7 +136,4 @@ Use **Gunicorn** + **Nginx**:
 pip install gunicorn
 gunicorn -w 4 -b 0.0.0.0:5000 app:app
 ```
-# quiz_citologia
-# quiz_citologia
-# quiz_citologia
 # quiz_citologia
