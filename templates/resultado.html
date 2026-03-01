@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% block title %}Resultado – Quiz Citologia{% endblock %}
+
+{% block extra_styles %}
+<style>
+  .res-wrap { max-width: 820px; margin: 0 auto; padding: 48px 24px; }
+
+  /* Hero result */
+  .result-hero {
+    text-align: center;
+    padding: 56px 40px;
+    border-radius: 24px;
+    margin-bottom: 40px;
+    border: 1px solid;
+    position: relative;
+    overflow: hidden;
+  }
+  .result-hero.aprovado {
+    background: rgba(34,197,94,0.06);
+    border-color: rgba(34,197,94,0.3);
+  }
+  .result-hero.reprovado {
+    background: rgba(239,68,68,0.06);
+    border-color: rgba(239,68,68,0.3);
+  }
+  .result-hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 0%,
+      {% if status == 'concluido' %}rgba(34,197,94,0.1){% else %}rgba(239,68,68,0.1){% endif %},
+      transparent 70%);
+    pointer-events: none;
+  }
+
+  .result-icon { font-size: 72px; display: block; margin-bottom: 16px; animation: iconPop 0.5s cubic-bezier(.4,0,.2,1); }
+  @keyframes iconPop {
+    0%   { transform: scale(0) rotate(-20deg); opacity: 0; }
+    60%  { transform: scale(1.15) rotate(5deg); }
+    100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  }
+  .result-title {
+    font-size: 48px;
+    font-weight: 800;
+    letter-spacing: -2px;
+    color: {% if status == 'concluido' %}var(--success){% else %}var(--danger){% endif %};
+    margin-bottom: 8px;
+  }
+  .result-sub { color: var(--muted); font-size: 15px; margin-bottom: 36px; font-family: 'Space Mono', monospace; }
+
+  /* Score display */
+  .score-row {
+    display: flex;
+    justify-content: center;
+    gap: 24px;
+    margin-bottom: 36px;
+    flex-wrap: wrap;
+  }
+  .score-item {
+    text-align: center;
+    padding: 20px 32px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+  }
+  .score-num { font-size: 48px; font-weight: 800; letter-spacing: -2px; line-height: 1; }
+  .score-lbl { font-size: 12px; color: var(--muted); font-family: 'Space Mono', monospace; text-transform: uppercase; margin-top: 6px; }
+
+  /* Barra aproveitamento */
+  .perc-bar-wrap { max-width: 400px; margin: 0 auto 36px; }
+  .perc-label { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 8px; font-family: 'Space Mono', monospace; }
+  .perc-track { height: 8px; background: rgba(255,255,255,0.06); border-radius: 4px; overflow: hidden; }
+  .perc-fill {
+    height: 100%;
+    border-radius: 4px;
+    background: {% if status == 'concluido' %}linear-gradient(90deg, var(--success), #16a34a){% else %}linear-gradient(90deg, var(--danger), #b91c1c){% endif %};
+    transition: width 1s cubic-bezier(.4,0,.2,1);
+  }
+
+  /* Botões */
+  .btns-result { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  .btn-lg { padding: 15px 40px; font-size: 16px; }
+
+  /* Revisão */
+  .section-title {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 48px;
+  }
+  .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  .revisao-item {
+    border-radius: 14px;
+    padding: 20px 24px;
+    margin-bottom: 12px;
+    border-left: 4px solid;
+    background: var(--card);
+    border-top: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .revisao-item.acerto { border-left-color: var(--success); }
+  .revisao-item.erro   { border-left-color: var(--danger); }
+
+  .rev-pergunta { font-size: 14px; color: #cbd5e1; line-height: 1.55; margin-bottom: 12px; }
+  .rev-num { display: inline-block; font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .rev-tags { display: flex; gap: 10px; flex-wrap: wrap; }
+  .rev-tag {
+    padding: 4px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-family: 'Space Mono', monospace;
+  }
+  .tag-errada  { background: rgba(239,68,68,0.12); color: #f87171; border: 1px solid rgba(239,68,68,0.25); }
+  .tag-correta { background: rgba(34,197,94,0.12); color: #4ade80; border: 1px solid rgba(34,197,94,0.25); }
+</style>
+{% endblock %}
+
+{% block nav %}
+<nav class="nav">
+  <div class="nav-brand">
+    <div class="nav-cell-icon">🔬</div>
+    Quiz <span>Citologia</span>
+  </div>
+  <div class="nav-right">
+    <a href="/dashboard" class="btn-ghost">← Dashboard</a>
+  </div>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="res-wrap fade-up">
+
+  <!-- Hero -->
+  <div class="result-hero {{ 'aprovado' if status == 'concluido' else 'reprovado' }}">
+    <span class="result-icon">{{ '🏆' if status == 'concluido' else '💔' }}</span>
+    <div class="result-title">{{ 'Aprovado!' if status == 'concluido' else 'Reprovado' }}</div>
+    <div class="result-sub">
+      {% if status == 'concluido' %}
+        Parabéns, {{ session.usuario_nome.split()[0] }}! Você completou o quiz com sucesso.
+      {% else %}
+        Você atingiu o limite de erros. Não desista, tente novamente!
+      {% endif %}
+    </div>
+
+    <div class="score-row">
+      <div class="score-item">
+        <div class="score-num text-success">{{ acertos }}</div>
+        <div class="score-lbl">Acertos</div>
+      </div>
+      <div class="score-item">
+        <div class="score-num text-danger">{{ erros }}</div>
+        <div class="score-lbl">Erros</div>
+      </div>
+      <div class="score-item">
+        <div class="score-num" style="color: {% if perc >= 70 %}var(--success){% elif perc >= 40 %}var(--accent2){% else %}var(--danger){% endif %};">{{ perc }}%</div>
+        <div class="score-lbl">Aproveitamento</div>
+      </div>
+    </div>
+
+    <div class="perc-bar-wrap">
+      <div class="perc-label">
+        <span>desempenho geral</span>
+        <span>{{ acertos }}/{{ total }}</span>
+      </div>
+      <div class="perc-track">
+        <div class="perc-fill" id="percFill" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <div class="btns-result">
+      <a href="/quiz" class="btn btn-primary btn-lg">🔁 Jogar Novamente</a>
+      <a href="/dashboard" class="btn btn-secondary btn-lg">📊 Ver Histórico</a>
+    </div>
+  </div>
+
+  <!-- Revisão -->
+  {% if revisao %}
+  <div class="section-title">📝 Revisão das Questões</div>
+
+  {% for r in revisao %}
+    {% set letra_col = {'A':'opcao_a','B':'opcao_b','C':'opcao_c','D':'opcao_d'} %}
+  <div class="revisao-item {{ 'acerto' if r.correta else 'erro' }}">
+    <div class="rev-num">{{ '✅' if r.correta else '❌' }} questão {{ loop.index }}</div>
+    <div class="rev-pergunta">{{ r.pergunta }}</div>
+    <div class="rev-tags">
+      {% if not r.correta %}
+        <span class="rev-tag tag-errada">
+          Sua resp ({{ r.resposta_dada }}): {{ r[letra_col[r.resposta_dada]] }}
+        </span>
+      {% endif %}
+      <span class="rev-tag tag-correta">
+        Correta ({{ r.resposta_correta }}): {{ r[letra_col[r.resposta_correta]] }}
+      </span>
+    </div>
+  </div>
+  {% endfor %}
+  {% endif %}
+
+</div>
+
+<script>
+  setTimeout(() => {
+    document.getElementById('percFill').style.width = '{{ perc }}%';
+  }, 400);
+</script>
+{% endblock %}

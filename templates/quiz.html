@@ -1,0 +1,276 @@
+{% extends "base.html" %}
+{% block title %}Quiz – Questão {{ num_atual }}/{{ total }}{% endblock %}
+
+{% block extra_styles %}
+<style>
+  .quiz-wrap { max-width: 780px; margin: 0 auto; padding: 40px 24px; }
+
+  /* HUD topo */
+  .hud {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 32px;
+    gap: 16px;
+  }
+  .hud-counters { display: flex; gap: 12px; }
+  .hud-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 20px;
+    min-width: 80px;
+  }
+  .hud-num { font-size: 26px; font-weight: 800; letter-spacing: -1px; line-height: 1; }
+  .hud-lbl { font-size: 10px; color: var(--muted); font-family: 'Space Mono', monospace; text-transform: uppercase; margin-top: 3px; }
+
+  /* Progresso */
+  .progress-area { margin-bottom: 28px; }
+  .progress-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .progress-track {
+    height: 4px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), #3bbfa0);
+    border-radius: 2px;
+    transition: width 0.6s cubic-bezier(.4,0,.2,1);
+    position: relative;
+  }
+  .progress-fill::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 8px; height: 8px;
+    background: var(--accent);
+    border-radius: 50%;
+    box-shadow: 0 0 8px var(--accent);
+  }
+
+  /* Alerta erros */
+  .alert-erros {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(249,115,22,0.08);
+    border: 1px solid rgba(249,115,22,0.3);
+    border-radius: 10px;
+    padding: 10px 16px;
+    margin-bottom: 20px;
+    font-size: 13px;
+    color: #fb923c;
+    font-family: 'Space Mono', monospace;
+  }
+
+  /* Card pergunta */
+  .question-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 36px;
+    margin-bottom: 20px;
+  }
+  .question-num {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .question-num::before { content: ''; display: inline-block; width: 20px; height: 1px; background: var(--accent); }
+  .question-text {
+    font-size: 19px;
+    font-weight: 600;
+    line-height: 1.6;
+    color: var(--text);
+  }
+
+  /* Opções */
+  .opcoes { display: grid; gap: 12px; margin-top: 28px; }
+  .opcao {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 20px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    cursor: pointer;
+    background: rgba(255,255,255,0.02);
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .opcao::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 0;
+    background: rgba(99,211,178,0.08);
+    transition: width 0.3s;
+  }
+  .opcao:hover { border-color: var(--accent); }
+  .opcao:hover::before { width: 100%; }
+  .opcao:hover .letra-box { background: var(--accent); color: #06080f; }
+  .opcao.selected { border-color: #74b9ff; }
+  .opcao.selected::before { width: 100%; background: rgba(116,185,255,0.06); }
+  .opcao.selected .letra-box { background: #74b9ff; color: #06080f; }
+
+  .letra-box {
+    width: 36px; height: 36px;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 14px;
+    font-family: 'Space Mono', monospace;
+    flex-shrink: 0;
+    transition: all 0.2s;
+    position: relative;
+    z-index: 1;
+  }
+  .opcao-texto { font-size: 15px; color: #cbd5e1; position: relative; z-index: 1; line-height: 1.4; }
+
+  /* Botão confirmar */
+  .btn-confirm {
+    width: 100%;
+    padding: 15px;
+    font-size: 16px;
+    border-radius: 14px;
+    margin-top: 8px;
+  }
+
+  @keyframes pulse-danger {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.4); }
+    50%       { box-shadow: 0 0 0 10px rgba(239,68,68,0); }
+  }
+  .danger-pulse { animation: pulse-danger 1.5s infinite; }
+</style>
+{% endblock %}
+
+{% block nav %}
+<nav class="nav">
+  <div class="nav-brand">
+    <div class="nav-cell-icon">🔬</div>
+    Quiz <span>Citologia</span>
+  </div>
+  <div class="nav-right">
+    <span class="nav-user mono">{{ session.usuario_nome }}</span>
+    <a href="/dashboard" class="btn-ghost">← Sair do quiz</a>
+  </div>
+</nav>
+{% endblock %}
+
+{% block content %}
+<div class="quiz-wrap fade-up">
+
+  <!-- HUD -->
+  <div class="hud">
+    <div class="hud-counters">
+      <div class="hud-item">
+        <div class="hud-num text-success">{{ acertos }}</div>
+        <div class="hud-lbl">Acertos</div>
+      </div>
+      <div class="hud-item">
+        <div class="hud-num text-danger">{{ erros }}</div>
+        <div class="hud-lbl">Erros</div>
+      </div>
+    </div>
+
+    <div class="hud-item {% if erros_rest <= 3 %}danger-pulse{% endif %}"
+         style="border-color:{% if erros_rest <= 3 %}rgba(239,68,68,0.5){% else %}var(--border){% endif %};">
+      <div class="hud-num {% if erros_rest <= 3 %}text-danger{% else %}text-orange{% endif %}">{{ erros_rest }}</div>
+      <div class="hud-lbl">Restam</div>
+    </div>
+  </div>
+
+  {% if erros_rest <= 3 %}
+  <div class="alert-erros">
+    ⚡ Atenção! Só mais <strong>{{ erros_rest }}</strong> erro{{ 's' if erros_rest != 1 else '' }} permitido{{ 's' if erros_rest != 1 else '' }}.
+  </div>
+  {% endif %}
+
+  <!-- Progresso -->
+  <div class="progress-area">
+    <div class="progress-meta">
+      <span>questão {{ num_atual }} / {{ total }}</span>
+      <span>{{ progresso }}% concluído</span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" style="width: {{ progresso }}%"></div>
+    </div>
+  </div>
+
+  <!-- Questão -->
+  <div class="question-card">
+    <div class="question-num">questão {{ num_atual }}</div>
+    <div class="question-text">{{ questao.pergunta }}</div>
+
+    <form method="POST" id="quizForm">
+      <input type="hidden" name="questao_id" value="{{ questao.id }}">
+      <input type="hidden" name="resposta" id="respostaInput" value="">
+
+      <div class="opcoes">
+        {% for letra, col in [('A','opcao_a'), ('B','opcao_b'), ('C','opcao_c'), ('D','opcao_d')] %}
+        <div class="opcao" id="opt{{ letra }}" onclick="selecionar('{{ letra }}')">
+          <div class="letra-box" id="letra{{ letra }}">{{ letra }}</div>
+          <div class="opcao-texto">{{ questao[col] }}</div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <button type="button" class="btn btn-primary btn-confirm" id="btnConfirmar"
+              onclick="confirmar()" disabled>
+        Confirmar resposta →
+      </button>
+    </form>
+  </div>
+
+</div>
+
+<script>
+let selecionada = null;
+
+function selecionar(letra) {
+  if (selecionada !== null) return;
+  selecionada = letra;
+
+  // Resetar visuais
+  ['A','B','C','D'].forEach(l => {
+    const el = document.getElementById('opt' + l);
+    el.style.opacity = l === letra ? '1' : '0.45';
+    el.classList.remove('selected');
+  });
+  document.getElementById('opt' + letra).classList.add('selected');
+  document.getElementById('opt' + letra).style.opacity = '1';
+
+  document.getElementById('respostaInput').value = letra;
+  document.getElementById('btnConfirmar').disabled = false;
+}
+
+function confirmar() {
+  if (!selecionada) return;
+  const btn = document.getElementById('btnConfirmar');
+  btn.disabled = true;
+  btn.textContent = 'Enviando...';
+  document.getElementById('quizForm').submit();
+}
+</script>
+{% endblock %}
